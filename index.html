@@ -1,0 +1,93 @@
+<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><style>body{margin:0;background:#eef1f5;color:#1c2430;font:16px/1.6 "Malgun Gothic",sans-serif}main{max-width:560px;margin:16px auto;background:#fff;border-radius:14px;padding:24px;border-top:8px solid #0d6b5f}h1{font-size:23px;margin:0 0 12px}label{display:block;margin:12px 0 4px;font-weight:700}input,select{box-sizing:border-box;width:100%;padding:11px;border:1px solid #bbc4ce;border-radius:8px;font:inherit}input[type=checkbox]{width:auto;margin-right:8px}button{padding:11px 16px;border:0;border-radius:8px;background:#0d6b5f;color:#fff;font:inherit;cursor:pointer;margin-top:14px}button:disabled{opacity:.5}.chk{font-weight:400;margin:4px 0}#msg{margin-top:12px;font-weight:700}.hide{display:none}small{color:#5b6675}#dl{max-height:240px;overflow:auto;border:1px solid #bbc4ce;border-radius:8px;margin-top:4px}#dl:empty{display:none}#dl div{padding:10px 11px;cursor:pointer;display:flex;justify-content:space-between;gap:8px}#dl div.on,#dl div:hover{background:#e3f1ee}</style></head><body><main>
+<h1>교육 수료증 제출</h1>
+<div id="s1">
+<label for="dept">소속 (학과·부서)</label><input id="dept" autocomplete="off" placeholder="예: 전략, 학생복지" role="combobox" aria-expanded="false" aria-controls="dl"><div id="dl" role="listbox"></div>
+<label for="emp">사번</label><input id="emp" autocomplete="off">
+<label for="nm">이름</label><input id="nm" autocomplete="off">
+<label for="code">담당코드 <small>(부서 일괄 제출 담당자만)</small></label><input id="code" type="password">
+<button id="go">확인</button></div>
+<div id="s2" class="hide">
+<p id="who"></p>
+<label for="course">교육</label><select id="course"></select>
+<div id="bulk" class="hide"><label>파일에 포함된 사람</label><label class="chk"><input type="checkbox" id="all">전체 선택</label><div id="mem"></div></div>
+<label for="file">수료증 파일 <small>(PDF, JPG, PNG · 10MB 이하)</small></label><input id="file" type="file" accept=".pdf,.jpg,.jpeg,.png">
+<div id="pl" class="hide"><label>준수 서약</label><p id="pt"></p><label class="chk"><input type="checkbox" id="agree">위 내용에 동의합니다</label></div>
+<button id="send">제출</button> <button id="back">처음으로</button></div>
+<div id="msg" role="status"></div></main>
+<script>
+/* ▼ GitHub 등에 올려 쓸 때만: 웹 앱 배포 URL(.../exec)을 따옴표 안에 붙여넣으세요 */
+var GAS_URL = 'https://script.google.com/macros/s/AKfycbxLN0Qm7LTWimk-WLlxoKA7KlSnO8om_cwxLWiJSWtegajBPj_rn5vP64Xc-1GNOb5zaQ/exec';
+if (!(window.google && google.script)) window.google = { script: { get run() {
+  var ok, no, o = new Proxy({}, { get: function (_, fn) {
+    if (fn === 'withSuccessHandler') return function (f) { ok = f; return o; };
+    if (fn === 'withFailureHandler') return function (f) { no = f; return o; };
+    return function () {
+      if (!GAS_URL) return no(new Error('서버 주소가 없습니다. HTML 파일의 GAS_URL에 배포 URL을 붙여넣으세요.'));
+      fetch(GAS_URL, { method: 'POST', body: JSON.stringify({ fn: fn, args: [].slice.call(arguments) }) })
+        .then(function (r) { return r.json(); })
+        .then(function (j) { j.error ? no(new Error(j.error)) : ok(j.result); },
+          function () { no(new Error('서버에 연결하지 못했습니다. 배포 URL과 액세스 권한(모든 사용자)을 확인하세요.')); });
+    };
+  } });
+  return o;
+} } };
+</script>
+<script>
+var $=function(i){return document.getElementById(i)};
+var me;
+function msg(t){$('msg').textContent=t}
+function run(fn,ok,btn){var a=[].slice.call(arguments,3);if(btn)btn.disabled=true;msg('처리 중입니다…');
+  var r=google.script.run.withSuccessHandler(function(v){if(btn)btn.disabled=false;msg('');ok(v)})
+    .withFailureHandler(function(e){if(btn)btn.disabled=false;msg(e.message.replace(/^Error: /,''))});
+  r[fn].apply(r,a)}
+function load(done){run('lookup',function(v){me=v;show();if(done)msg(done)},$('go'),$('dept').value,$('emp').value,$('nm').value,$('code').value)}
+function show(){
+  $('s1').className='hide';$('s2').className='';
+  $('who').textContent=me.dept+' '+me.name+' 님';
+  var sel=$('course'),keep=sel.value;sel.innerHTML='';
+  me.courses.forEach(function(c){var o=document.createElement('option');o.value=c.key;
+    o.textContent=c.name+(c.doneAt?' (제출 완료)':'')+(c.closed?' (마감)':'');sel.appendChild(o)});
+  if(keep)sel.value=keep;
+  $('bulk').className=me.members?'':'hide';$('mem').innerHTML='';
+  (me.members||[]).forEach(function(m){var l=document.createElement('label'),c=document.createElement('input');
+    l.className='chk';c.type='checkbox';c.value=m.empNo;l.appendChild(c);l.appendChild(document.createTextNode(m.name+' ('+m.empNo+')'));$('mem').appendChild(l)});
+  change()}
+function cur(){return me.courses.filter(function(c){return c.key===$('course').value})[0]}
+function change(){var c=cur(),p=c&&c.pledge&&me.pledge&&!me.members;
+  $('pl').className=p?'':'hide';$('pt').textContent=c?c.pledgeText:'';$('agree').checked=false;
+  $('send').disabled=!c||c.closed}
+$('course').onchange=change;
+$('all').onchange=function(){var v=this.checked;$('mem').querySelectorAll('input').forEach(function(c){c.checked=v})};
+$('go').onclick=function(){var q=norm($('dept').value),m=DEPTS.filter(function(d){return norm(d.name)===q});
+  if(!m.length)m=DEPTS.filter(function(d){return q&&norm(d.name).indexOf(q)>=0});
+  if(m.length!==1)return msg('소속을 목록에서 선택하세요.');pick(m[0].name);load()};
+var DEPTS=[],hit=[],at=0;
+function norm(t){return String(t).replace(/[\s·]/g,'').toLowerCase()}
+function closeList(){$('dl').innerHTML='';hit=[];$('dept').setAttribute('aria-expanded','false')}
+function pick(n){$('dept').value=n;closeList();msg('')}
+function paint(){[].forEach.call($('dl').children,function(d,i){d.className=i===at?'on':'';d.setAttribute('aria-selected',i===at)});
+  if($('dl').children[at])$('dl').children[at].scrollIntoView({block:'nearest'})}
+function suggest(){var q=norm($('dept').value);closeList();at=0;
+  hit=DEPTS.filter(function(d){return norm(d.name).indexOf(q)>=0});
+  hit.sort(function(x,y){return (norm(y.name).indexOf(q)===0)-(norm(x.name).indexOf(q)===0)});
+  hit.forEach(function(d){var o=document.createElement('div'),t=document.createElement('small');o.setAttribute('role','option');
+    o.textContent=d.name;t.textContent=d.type;o.appendChild(t);o.onmousedown=function(e){e.preventDefault()};o.onclick=function(){pick(d.name)};$('dl').appendChild(o)});
+  if(hit.length){$('dept').setAttribute('aria-expanded','true');paint()}}
+$('dept').oninput=suggest;$('dept').onfocus=suggest;$('dept').onblur=closeList;
+$('dept').onkeydown=function(e){if(e.isComposing||!hit.length)return;
+  if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();at=(at+(e.key==='ArrowDown'?1:hit.length-1))%hit.length;paint()}
+  else if(e.key==='Enter'){e.preventDefault();pick(hit[at].name);$('emp').focus()}
+  else if(e.key==='Escape')closeList()};
+google.script.run.withSuccessHandler(function(list){DEPTS=list;if(document.activeElement===$('dept'))suggest()}).withFailureHandler(function(e){msg('소속 목록을 불러오지 못했습니다. '+e.message)}).depts();
+$('back').onclick=function(){($('s1').className='',$('s2').className='hide',$('dept').value='',$('emp').value=$('nm').value=$('code').value=$('file').value='',$('course').innerHTML='',$('all').checked=false,me=null,msg(''))};
+$('send').onclick=function(){
+  var f=$('file').files[0];if(!f)return msg('파일을 선택하세요.');
+  if(f.size>10*1024*1024)return msg('파일은 10MB 이하만 가능합니다.');
+  var members=[].map.call($('mem').querySelectorAll('input:checked'),function(c){return c.value});
+  if(me.members&&!members.length)return msg('파일에 포함된 사람을 선택하세요.');
+  var rd=new FileReader(),btn=$('send');btn.disabled=true;
+  rd.onload=function(){run('submit',function(v){$('file').value='';load('제출 완료: '+v.count+'명')},btn,
+    {dept:$('dept').value,empNo:$('emp').value,name:$('nm').value,code:$('code').value,course:$('course').value,
+     agree:$('agree').checked,members:me.members?members:null,data:String(rd.result).split(',')[1]})};
+  rd.readAsDataURL(f)};
+</script></body></html>
